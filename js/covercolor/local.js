@@ -8,7 +8,14 @@ const coverColor = (music = false) => {
         }
     }
     else {
-        const pageColor = PAGE_CONFIG.color || document.getElementById("post-cover")?.src;
+        const cover = document.getElementById("post-cover");
+        // The random image host allows display but not cross-origin pixel reads.
+        if (cover?.hasAttribute("data-random-cover") && !PAGE_CONFIG.color) {
+            cover.parentElement.classList.add("loaded");
+            setDefaultThemeColors();
+            return;
+        }
+        const pageColor = PAGE_CONFIG.color || cover?.src;
         if (pageColor) {
             localColor(pageColor);
         } else {

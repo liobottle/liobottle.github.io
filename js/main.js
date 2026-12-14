@@ -1,3 +1,38 @@
+// Share one random draw per article across cards, thumbnails and the post header.
+// Keep the draw when navigating, and request a fresh set on a full reload.
+(() => {
+  const key = "solitude:cover-seed";
+  let seed = Math.random().toString(36).slice(2);
+  try {
+    const navigation = performance.getEntriesByType("navigation")[0];
+    if (navigation?.type !== "reload") {
+      seed = sessionStorage.getItem(key) || seed;
+    }
+    sessionStorage.setItem(key, seed);
+  } catch {
+    // PJAX navigation still shares the in-memory seed if storage is disabled.
+  }
+
+  function loadCovers() {
+    for (const image of document.querySelectorAll("img[data-random-cover]")) {
+      const link = image.closest("a[href]");
+      const post = (link || location).pathname.replace(/\/(index\.html)?$/, "");
+      const url = new URL(image.dataset.randomCover);
+      url.searchParams.set("post", decodeURIComponent(post));
+      url.searchParams.set("v", seed);
+      if (image.src === url.href) continue;
+
+      image.addEventListener("error", () => {
+        image.src = "/img/default.avif";
+      }, { once: true });
+      image.src = url.href;
+    }
+  }
+
+  loadCovers();
+  document.addEventListener("pjax:complete", loadCovers);
+})();
+
 const sidebarFn = () => {
   const $toggleMenu = document.getElementById("toggle-menu");
   const $mobileSidebarMenus = document.getElementById("sidebar-menus");
