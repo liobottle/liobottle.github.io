@@ -1,31 +1,41 @@
 // Share one random draw per article across cards, thumbnails and the post header.
 // Keep the draw when navigating, and request a fresh set on a full reload.
 (() => {
-  const key = "solitude:cover-seed";
-  let seed = Math.random().toString(36).slice(2);
+  const count = 100; // /img/covers/001.webp through 100.webp
+  const key = "solitude:cover-offset";
+  let offset = Math.floor(Math.random() * count);
   try {
     const navigation = performance.getEntriesByType("navigation")[0];
-    if (navigation?.type !== "reload") {
-      seed = sessionStorage.getItem(key) || seed;
+    const saved = sessionStorage.getItem(key);
+    if (saved !== null && /^\d{1,2}$/.test(saved)) {
+      if (navigation?.type !== "reload") offset = Number(saved);
+      else if (offset === Number(saved)) offset = (offset + 1) % count;
     }
-    sessionStorage.setItem(key, seed);
+    sessionStorage.setItem(key, String(offset));
   } catch {
-    // PJAX navigation still shares the in-memory seed if storage is disabled.
+    // PJAX navigation still shares the offset if storage is disabled.
+  }
+
+  function coverPath(pathname) {
+    const post = pathname.replace(/\/(index\.html)?$/, "");
+    let hash = 0;
+    for (const char of post) {
+      hash = (Math.imul(31, hash) + char.charCodeAt(0)) >>> 0;
+    }
+    const number = (hash + offset) % count + 1;
+    return `/img/covers/${String(number).padStart(3, "0")}.webp`;
   }
 
   function loadCovers() {
     for (const image of document.querySelectorAll("img[data-random-cover]")) {
       const link = image.closest("a[href]");
-      const post = (link || location).pathname.replace(/\/(index\.html)?$/, "");
-      const url = new URL(image.dataset.randomCover);
-      url.searchParams.set("post", decodeURIComponent(post));
-      url.searchParams.set("v", seed);
-      if (image.src === url.href) continue;
+      const path = coverPath((link || location).pathname);
+      if (image.getAttribute("src") === path) continue;
 
       image.addEventListener("error", () => {
         image.src = "/img/default.avif";
       }, { once: true });
-      image.src = url.href;
+      image.src = path;
     }
   }
 
